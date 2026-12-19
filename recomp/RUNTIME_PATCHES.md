@@ -736,3 +736,18 @@ since those lines merged into main (2026-11-10).
 - On Linux, SDL starts with a small queue reserve. The mixer adjusts the next deadline to track device consumption and keeps queued samples through ordinary late wakes. The launcher enables AUDIO_CONCEAL and AUDIO_MIX_NORM. Either accepts 0 to disable. AUDIO_RATE=1 logs queue samples and recovery counts every five seconds.
 
 The input, audio and flip flag changes live in the ps3recomp submodule. Keep its local edits with this checkout.
+
+### Ship audio
+
+MultiStream uses one staging workspace for multiple simultaneous voices.
+The SPU caller increments r85 with the voice descriptor, while r7 stays
+at 0x34980. The codec now keys decoder state by both values, limits each
+decode to the staged frame length when known, and clears decoder history
+when site A primes a sound or restarts its loop.
+
+For a regression check, compare decoded PCM before mixing with a sequential
+minimp3 decode of the same local files. Identify frames by compressed bytes
+and voice, since unrelated effects can share padding. With concurrent music
+and effects, 752 engine frames, 90 mothership rebuild frames and 752 shield
+frames matched exactly, including loop restarts. No game data or test
+captures are included.
