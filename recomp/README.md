@@ -20,7 +20,7 @@ To build and run this static recompilation, you **must provide your own legally 
   - 9 raw SPURS job binaries lifted with automated fingerprint-based workload registration.
   - Multi-threaded parallel SPU worker pool (`spu_dispatch_mt`) with zero-allocation thread-local job staging.
   - **Hardware SIMD & AVX2 Acceleration**: Single-precision SPU float helpers vectorized with lane-exact AVX2 flush logic (`spu__x8_flush` / `spu__x4_flush`), eliminating software fallback stalls on unused/denormal register lanes.
-  - **Instanced Mesh 3D Transform & Culling (Job 187280)**: Native vectorized 3D vertex transform (`j_xform_elem_fast`), hoisted group scale factors, hoisted 2 KB triangle culling state copies, and thread-local scratch buffers (verified byte-identical across a 3,033-case test harness and 80,000+ live game calls).
+  - **Instanced mesh transforms and culling (Job 187280)** use hardware FMA for bounded AVX2 batches and the original SPU helpers for exceptional data. See [geometry profiling and verification](../notes/059-geometry-batches.md).
   - **Sprite transforms (Job 1C9680)** use a generated loop with shared matrix loads. See [verification and profiling](../notes/056-sprite-pipeline-profile.md#job-1c9680-transform-loop).
   - **Sprite Depth Sorting (Job 187F00)**: Vectorized depth keys and stable binary insertion preserve the original 10,240-comparison limit, including a partially sorted last record.
   - **Combat Target Scan (Job 188300)**: Native scan loop with candidate filter rejection and lazy invariant hoisting, reducing scan time by over 80% (verified over 1.6M calls).
@@ -171,7 +171,9 @@ The recompilation supports both gamepads and keyboard fallback controls out of t
 | `CC_JOB1C9680_VERIFY` | `0` | Compare the fused loop against the lift. The game uses the original result while checking. |
 | `CC_JOB188300_SCAN` | `1` | Native scan loop for Job 188300 with candidate filter rejection and lazy hoisting. `0` runs translated lift. |
 | `J187280_TWOPHASE` | `1` | Exact two-phase group parallel path for Job 187280 geometry job. `0` runs serial loop. |
-| `J187280_WORKERS` | `4` | Worker thread count for Job 187280 pool. |
+| `J187280_FMA` | auto | Set to 0 to use the original transform math. Hardware FMA requires an AVX2 build and compatible CPU. |
+| `J187280_WORKERS` | 1 with FMA, otherwise 4 | Helper count, limited by CPU availability. The caller also works. Set to 0 for caller only. |
+| `J187280_SPIN` | 5000 with FMA, otherwise 20000 | Idle pause iterations before a worker sleeps. Set to 0 to park immediately. |
 | `J187280_DIRTY_ALL` | `0` | `1` forces restaging all 256 KB of local store instead of exact dirty pages. |
 | `PS3_NO_JOB_OVERRIDE` | `0` | Emergency kill switch: `1` disables all native SPU job overrides and falls back to lifted SPU code. |
 | `PS3_NO_JOB187F00` | `0` | `1` disables only Job 187F00 depth sort override. |
