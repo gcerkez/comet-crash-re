@@ -9,7 +9,7 @@ Idempotent via its own marker sentence.
 import sys
 from pathlib import Path
 
-root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "tools/cc-recomp"
+root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 p = root / "main.cpp"
 t = p.read_text()
 if "Round 4 (SAVESTATE FIFO RESYNC): a real-user load" in t:

@@ -31,7 +31,7 @@ SPU_ELFS = [
     {
         "name": "spu_0000_at_00175D00",
         "offset": 0x175D00,
-        "size": 68480,
+        "size": 3124,
         "entry_sym": "spu_0000_at_00175D00_spu_func_000000E0",
         "fp_full": "0x766D7BD517152191ULL",
         "fp_text": "0x36E2D432684905ACULL",
@@ -40,7 +40,7 @@ SPU_ELFS = [
     {
         "name": "spu_0001_at_001C0B80",
         "offset": 0x1C0B80,
-        "size": 23040,
+        "size": 95636,
         "entry_sym": "spu_0001_at_001C0B80_spu_func_00003050",
         "fp_full": "0x57B37E2E758AFC4CULL",
         "fp_text": "0x6D30AD4595732254ULL",
@@ -48,7 +48,7 @@ SPU_ELFS = [
     },
 ]
 
-# Raw SPURS job binaries embedded in EBOOT.ELF
+# Job names and offsets use guest addresses. The first PT_LOAD maps file offset 0 to 0x10000.
 SPURS_JOBS = [
     {
         "name": "spu_job_00186980",
@@ -263,7 +263,8 @@ def lift_spu(eboot_data: bytes, sdk_dir: Path, out_dir: Path):
         target_dir = spu_dir / job["name"]
         target_dir.mkdir(parents=True, exist_ok=True)
         raw_path = target_dir / "job.bin"
-        raw_path.write_bytes(eboot_data[job["offset"] : job["offset"] + job["size"]])
+        start = job["offset"] - 0x10000
+        raw_path.write_bytes(eboot_data[start : start + job["size"]])
 
         job_funcs_json = target_dir / "functions.json"
         run_cmd(
@@ -364,6 +365,16 @@ def setup_vfs(gamedata_layers, out_dir: Path):
     vfs_game = vfs_dir / "PS3_GAME"
     vfs_usrdir = vfs_game / "USRDIR"
     vfs_usrdir.mkdir(parents=True, exist_ok=True)
+
+    # The title opens assets through both /app_home and the HDD title path.
+    # Keep aliases relative so relocating the workspace preserves them.
+    for alias, target in (("USRDIR", "PS3_GAME/USRDIR"),
+                          ("PARAM.SFO", "PS3_GAME/PARAM.SFO"),
+                          ("game/NPUB30061", "../PS3_GAME")):
+        path = vfs_dir / alias
+        if os.name == "posix" and not path.is_symlink() and not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.symlink_to(target)
 
     layers = [p for p in (gamedata_layers or []) if p and p.exists()]
     if not layers:
@@ -492,8 +503,8 @@ def main():
 
     eboot_data = validate_eboot(args.eboot.resolve())
     lift_ppu(args.eboot.resolve(), sdk_dir, recomp_dir)
-    apply_lift_patches(recomp_dir)
     lift_spu(eboot_data, sdk_dir, recomp_dir)
+    apply_lift_patches(recomp_dir)
     layers = [
         a.resolve()
         for a in (args.gamedata, args.patchdata, args.dlcdata)

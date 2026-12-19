@@ -54,6 +54,10 @@ for b in "${CC_BUILD:-}" "build" "build-spuperf" "build-ship" "build-batch"; do
     fi
 done
 
+if [ -z "$BIN" ] && [ -z "${CC_BUILD:-}" ] && [ "$#" -eq 0 ] && [ -x "$HOME/Games/CometCrash/Play" ]; then
+    exec "$HOME/Games/CometCrash/Play"
+fi
+
 if [ -z "$BIN" ]; then
     echo "[!] Executable not found in $SCRIPT_DIR/build or $SCRIPT_DIR/build-spuperf." >&2
     echo "    Please configure and build the project first:" >&2
@@ -77,6 +81,8 @@ if [ -z "$EBOOT" ]; then
         EBOOT="$PS3_EBOOT"
     elif [ -f "$SCRIPT_DIR/EBOOT.ELF" ]; then
         EBOOT="$SCRIPT_DIR/EBOOT.ELF"
+    elif [ -f "$HOME/Games/CometCrash/Data/EBOOT.ELF" ]; then
+        EBOOT="$HOME/Games/CometCrash/Data/EBOOT.ELF"
     elif [ -f "$HOME/Downloads/comet_crash_extracted/EBOOT.ELF" ]; then
         EBOOT="$HOME/Downloads/comet_crash_extracted/EBOOT.ELF"
     fi
@@ -89,6 +95,9 @@ if [ -z "$EBOOT" ]; then
 fi
 
 # Core defaults
+if [ ! -d "$SCRIPT_DIR/vfs" ] && [ "$EBOOT" = "$HOME/Games/CometCrash/Data/EBOOT.ELF" ]; then
+    : "${PS3_VFS_ROOT:=$HOME/Games/CometCrash/Data}"
+fi
 export PS3_VFS_ROOT="${PS3_VFS_ROOT:-$SCRIPT_DIR/vfs}"
 export PS3_TITLE="Comet Crash (ps3recomp)"
 export PS3RECOMP_VK_WINDOW="${PS3RECOMP_VK_WINDOW:-1}"
@@ -98,6 +107,10 @@ export VK_DRAW_BATCH="${VK_DRAW_BATCH:-1}"
 export PS3_VIDEO_RES="${PS3_VIDEO_RES:-1080}"
 export PAD_STICK_BOOST="${PAD_STICK_BOOST:-1.25}"
 export MSGDIALOG_ANSWER="${MSGDIALOG_ANSWER:-no}"
+
+# Bridge late guest mix blocks and keep stacked effects within output range.
+export AUDIO_CONCEAL="${AUDIO_CONCEAL:-1}"
+export AUDIO_MIX_NORM="${AUDIO_MIX_NORM:-1}"
 
 # GPU compute & optimization defaults
 export PS3RECOMP_VK_GPU_VERTEX="${PS3RECOMP_VK_GPU_VERTEX:-1}"

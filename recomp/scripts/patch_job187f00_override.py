@@ -17,7 +17,7 @@ written.
      The glue file is a workspace source (recomp/job187f00_glue.cpp in this
      repo), copied next to CMakeLists.txt here if it is missing.
 
-Usage: patch_job187f00_override.py [workspace-dir]   (default ~/tools/cc-recomp)
+Usage: patch_job187f00_override.py [workspace-dir]   (default recomp)
 """
 import shutil
 import sys
@@ -27,7 +27,7 @@ MARKER = "JOB187F00 OVERRIDE"
 
 
 def main() -> int:
-    ws = Path(sys.argv[1] if len(sys.argv) > 1 else "~/tools/cc-recomp").expanduser()
+    ws = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
     job_c = ws / "spu" / "spu_job_00187F00" / "spu_recomp.c"
     cmake = ws / "CMakeLists.txt"
     glue_src = Path(__file__).resolve().parent.parent / "job187f00_glue.cpp"

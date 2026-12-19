@@ -1,6 +1,6 @@
 # Runtime Patches to ps3recomp
 
-This file documents all changes applied to the toolkit clone (`~/tools/ps3recomp`).
+This file documents all changes applied to the toolkit clone (`third_party/ps3recomp`).
 
 ---
 
@@ -76,7 +76,7 @@ This file documents all changes applied to the toolkit clone (`~/tools/ps3recomp
 
 ### 9. Log quieting: `libs/system/sysPrxForUser.c` gate + launcher defaults
 
-- **File**: `libs/system/sysPrxForUser.c`; launchers `~/tools/cc-recomp/run.sh` and comet-crash-re `recomp/run.sh`
+- **File**: `libs/system/sysPrxForUser.c`; launchers `~/Games/CometCrash/Play` and comet-crash-re `recomp/run.sh`
 - **What Changed**: (a) `sys_lwcond_wait`'s `[WAIT]` fprintf was the one per-wait printer not gated behind `ps3_log_verbose()` (runtime/ps3_log.h); it is gated now, like its semaphore/event siblings. Committed in the fork as 71a0bc14. (b) Both launchers defaulted `PS3_VERBOSE=1` (tools copy, hardcoded) and `PAD_DEBUG_LOG` / `CC_CAM_DIAG` / `PS3RECOMP_VP_DIAG` to 1; all four now default to 0 and stay one env var away for diagnosis.
 - **Why**: Jerry's runs spewed several lines per frame — the two `[RSX_VP]` lines, the `[CC_CAM]` line, pad logs, and, because PS3_VERBOSE=1 forces every gated printer on, the `[spurs-job]` dispatch/return pair (~2 per job at ~1500 jobs/s, each followed by an fflush through the single stderr FILE lock). ps3_log.h's own header documents this exact failure mode starving guest threads into user-visible hitches in other titles — it is also the prime suspect for the intermittent ship "blip" Jerry reported, since the SPURS dispatch thread feeds the render pipeline.
 - **Verified**: 60 s boot-to-menu via run.sh dropped from ~13 KB/s of log to ~1.9 KB/s, and the steady state is a heartbeat: `[RSX_PRESENT]` every 60 frames plus a `[spu_workload]` milestone every 500 signals.
@@ -518,7 +518,7 @@ samples=1024"). Fork d7430289.
 
 ## #32 - Save states (experimental, branch muse/savestates)
 
-F5 saves the current match to ~/tools/cc-recomp/saves/slot1.ccsave,
+F5 saves the current match to `$CC_SAVESTATE_DIR/slot1.ccsave` (installed game) or `~/.local/share/comet-crash/saves/slot1.ccsave` (development default),
 F9 loads it. Glue module applied by
 recomp/scripts/patch_main_savestate.py; fork a9ec9227 (backend
 hooks + ps3_rsx_flush_guest_caches) and 18ded31d (engine cache
@@ -727,3 +727,12 @@ faster" (2026-11-09). Study and gates:
 notes/052-call-path-fast-path.md. Numbering: this entry was #32
 on main while the overnight/savestate line used 21-35; it is #36
 since those lines merged into main (2026-11-10).
+
+## December 19, 2026 local Vulkan rebuild
+
+- The SPU job table uses guest addresses. The first load segment starts at 0x10000, so the file offsets for those nine jobs are 0x10000 lower. The two ELF entries use file offsets directly. Generate the SPU sources before applying the native job overrides.
+- The frame clock schedules 60 ticks per second and skips missed deadlines. It hands pending frames to the renderer before signalling flip completion. The runtime publishes and consumes the pending flag atomically.
+- In state 14, a held directional input produces an immediate pulse, a 330 ms delay, then repeats at 150 ms intervals. The guest reuses the last report on empty reads, so the runtime sends neutral direction reports between pulses. State 13 keeps ordinary controller timing.
+- On Linux, SDL starts with a small queue reserve. The mixer adjusts the next deadline to track device consumption and keeps queued samples through ordinary late wakes. The launcher enables AUDIO_CONCEAL and AUDIO_MIX_NORM. Either accepts 0 to disable. AUDIO_RATE=1 logs queue samples and recovery counts every five seconds.
+
+The input, audio and flip flag changes live in the ps3recomp submodule. Keep its local edits with this checkout.

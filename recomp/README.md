@@ -113,6 +113,8 @@ Run the launcher script:
 ./run.sh /path/to/extracted/EBOOT.ELF
 ```
 
+Linux setup enables Vulkan by default. Set `PS3RECOMP_RSX_VULKAN=OFF` for a headless build. With no local build and no arguments, `./run.sh` uses `~/Games/CometCrash/Play` if installed. That installation keeps its own game data and saves. Rebuilding this checkout leaves the installed runtime unchanged.
+
 ---
 
 ## Controls

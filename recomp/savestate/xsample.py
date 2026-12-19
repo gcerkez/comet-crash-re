@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Extended sampler: svtools.sample + bank CRC32s, live-entity census, ship record pos."""
 import sys, struct, zlib, json
-sys.path.insert(0, "/home/gcerkez/cc-savestate-work")
 from svtools import Guest, OBJ, sample
 
 pid = int(sys.argv[1])

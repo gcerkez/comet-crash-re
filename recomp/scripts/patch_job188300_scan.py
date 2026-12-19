@@ -25,7 +25,7 @@ lift unchanged. CC_JOB188300_VERIFY=1 runs the native loop on a copy of the
 registers while the lift runs for real, and at the loop's exit (0x69A0 or
 0x6BF8, hooked too) compares all 128 registers and the exit taken.
 
-Usage: patch_job188300_scan.py [workspace-dir]   (default ~/tools/cc-recomp)
+Usage: patch_job188300_scan.py [workspace-dir]   (default recomp)
 """
 import re
 import sys
@@ -61,7 +61,7 @@ def regs(lines: list[str]) -> tuple[set, set]:
 
 
 def main() -> int:
-    ws = Path(sys.argv[1] if len(sys.argv) > 1 else "~/tools/cc-recomp").expanduser()
+    ws = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
     job_c = ws / "spu" / JOB / "spu_recomp.c"
     cmake = ws / "CMakeLists.txt"
     out_c = ws / "job188300_scan.c"

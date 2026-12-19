@@ -40,7 +40,7 @@ and _scan3.py, applied in that order.
 import sys
 from pathlib import Path
 
-root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "tools/ps3recomp"
+root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / "third_party/ps3recomp"
 p = root / "libs/video/cellGcmSys.c"
 t = p.read_text()
 if "SAVESTATE FIFO RESYNC" in t:

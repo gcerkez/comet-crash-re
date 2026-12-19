@@ -763,7 +763,7 @@ void ss_save_path(char* out, size_t cap, const char* leaf)
     const char* dir = getenv("CC_SAVESTATE_DIR");
     if (dir && *dir) { snprintf(out, cap, "%s/%s", dir, leaf); return; }
     const char* home = getenv("HOME");
-    if (home && *home) snprintf(out, cap, "%s/tools/cc-recomp/saves/%s", home, leaf);
+    if (home && *home) snprintf(out, cap, "%s/.local/share/comet-crash/saves/%s", home, leaf);
     else snprintf(out, cap, "saves/%s", leaf);
 }
 
@@ -1332,6 +1332,13 @@ extern "C" int ps3_host_quit_needs_confirm(void)
     return state == 13 || state == 14;
 }
 
+/* The pause family counts reports, not elapsed time. Leave arena controls
+ * alone. Admit direction changes, releases and button edges immediately. */
+extern "C" int ps3_host_pause_menu(void)
+{
+    return vm_base && comet_rd32(0x0030E600u + 0x005520C0u) == 14;
+}
+
 static void present_guest_frame(void)
 {
     comet_crash_camera_tick();
@@ -1376,36 +1383,20 @@ static DWORD WINAPI frame_clock(LPVOID)
     }
 #endif
 
-    unsigned  last_flip = 0;
-    (void)last_flip;
-    ULONGLONG next_tick = GetTickCount64();
-
+    // Thirds of a millisecond represent a 60 Hz period exactly. Do not
+    // replay missed vblanks in a burst after shader compilation or a pause.
+    ULONGLONG next_tick = GetTickCount64() * 3;
     for (;;) {
         cellGcm_fifo_kick_wait(1);
-        ULONGLONG now = GetTickCount64();
-
-        int fired = 0;
-        while ((long long)(now - next_tick) >= 0 && fired < 240) {
+        const ULONGLONG now = GetTickCount64() * 3;
+        if (now >= next_tick) {
+            next_tick += ((now - next_tick) / 50 + 1) * 50;
             cellGcmTickVBlank();
+            // Hand off the completed batch before waking the guest to reuse it.
+            if (rsx_ok && cellGcm_take_flip_pending()) present_guest_frame();
+            else comet_crash_camera_tick();
             cellGcmTickFlip();
-            comet_crash_camera_tick();
-            /* Present a pending flip BEFORE draining any further. The flip
-             * fires at a get==put frame boundary on the guest thread, so the
-             * batch held right now is exactly the completed frame; presenting
-             * after the drain races the guest's next-frame writes and shows a
-             * mixed one. */
-            if (rsx_ok && cellGcm_take_flip_pending()) {
-                present_guest_frame();
-                last_flip = cellGcm_flip_request_count();
-            }
-            /* Drain the FIFO every tick. This is what writes the RSX sync-fence
-             * labels the game's per-frame logic blocks on, so it has to keep
-             * advancing at 60 Hz even while present() throttles. */
-            if (rsx_ok) cellGcm_rsx_process_fifo();
-            next_tick += 16;             /* ~60 Hz */
-            fired++;
         }
-        if (fired >= 240) next_tick = now;   /* fell too far behind -- resync */
 
         /* Drain at the outer cadence too, not only on the 16 ms tick: titles
          * fence every render pass on a label the drain writes, and one wave of
@@ -1414,7 +1405,6 @@ static DWORD WINAPI frame_clock(LPVOID)
         if (rsx_ok) {
             if (cellGcm_take_flip_pending()) {
                 present_guest_frame();
-                last_flip = cellGcm_flip_request_count();
             }
             cellGcm_rsx_process_fifo();
 

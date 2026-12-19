@@ -2,7 +2,7 @@
 """patch_main_savestate.py -- SAVESTATE PATCH (title glue).
 
 Adds the experimental save/load (savestate) module to the workspace
-glue (~/tools/cc-recomp/main.cpp):
+glue (recomp/main.cpp):
 
   1. Includes: <time.h> (save-file timestamps), <direct.h> on Windows.
   2. The module itself, inserted just before comet_crash_camera_tick:
@@ -23,7 +23,7 @@ glue (~/tools/cc-recomp/main.cpp):
 File format, gates and known limitations: notes/051-save-states.md.
 Every anchor is asserted; each edit is independently idempotent.
 
-Usage: patch_main_savestate.py [workspace-dir]  (default ~/tools/cc-recomp)
+Usage: patch_main_savestate.py [workspace-dir]  (default recomp)
 """
 import sys
 from pathlib import Path
@@ -178,7 +178,7 @@ void ss_save_path(char* out, size_t cap, const char* leaf)
     const char* dir = getenv("CC_SAVESTATE_DIR");
     if (dir && *dir) { snprintf(out, cap, "%s/%s", dir, leaf); return; }
     const char* home = getenv("HOME");
-    if (home && *home) snprintf(out, cap, "%s/tools/cc-recomp/saves/%s", home, leaf);
+    if (home && *home) snprintf(out, cap, "%s/.local/share/comet-crash/saves/%s", home, leaf);
     else snprintf(out, cap, "saves/%s", leaf);
 }
 
@@ -648,7 +648,7 @@ def replace_once(text: str, anchor: str, replacement: str, what: str) -> str:
 
 
 def main() -> int:
-    ws = Path(sys.argv[1] if len(sys.argv) > 1 else "~/tools/cc-recomp").expanduser()
+    ws = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
     main_cpp = ws / "main.cpp"
     t = main_cpp.read_text()
 

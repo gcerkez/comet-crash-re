@@ -18,7 +18,7 @@ anchor asserted before any file is written:
   2. CMakeLists.txt: add job187280_glue.cpp to the executable sources
      (the glue file itself is a workspace source, copied separately).
 
-Usage: patch_job_override.py [workspace-dir]   (default ~/tools/cc-recomp)
+Usage: patch_job_override.py [workspace-dir]   (default recomp)
 """
 import sys
 from pathlib import Path
@@ -27,7 +27,7 @@ MARKER = "JOB187280 OVERRIDE"
 
 
 def main() -> int:
-    ws = Path(sys.argv[1] if len(sys.argv) > 1 else "~/tools/cc-recomp").expanduser()
+    ws = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
     job_c = ws / "spu" / "spu_job_00187280" / "spu_recomp.c"
     cmake = ws / "CMakeLists.txt"
 

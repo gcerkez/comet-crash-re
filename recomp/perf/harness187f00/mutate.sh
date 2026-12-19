@@ -1,13 +1,15 @@
 #!/bin/bash
 # inside iloader: build harness against a mutated copy of the native TU
 set -e
-H=/tmp/harness187f; N=$HOME/tools/ps3recomp/runtime/spu/spu_job187f00.c
 D=$(dirname "$(readlink -f "$0")")
+R=$(realpath "$D/../..")
+SDK="$R/../third_party/ps3recomp"
+H=/tmp/harness187f; N=$SDK/runtime/spu/spu_job187f00.c
 run() { # name sed-expr
   sed "$2" $N > $H/mut.c
   cmp -s $N $H/mut.c && { echo "$1: MUTATION DID NOT APPLY"; return; }
-  gcc -O2 -I $HOME/tools/ps3recomp/runtime/spu -I $HOME/tools/ps3recomp/include \
-    $H/spu/spu_job_00187F00/spu_recomp.c $H/mut.c -x c++ $HOME/tools/cc-recomp/job187f00_glue.cpp -x c $D/harness.c -o $H/hmut -lm -lpthread -lstdc++
+  gcc -O2 -I $SDK/runtime/spu -I $SDK/include \
+    $H/spu/spu_job_00187F00/spu_recomp.c $H/mut.c -x c++ $R/job187f00_glue.cpp -x c $D/harness.c -o $H/hmut -lm -lpthread -lstdc++
   out=$($H/hmut | tail -1); echo "$1: $out"
 }
 run "cap 10240->10000"       's/cnt = 10240/cnt = 10000/'

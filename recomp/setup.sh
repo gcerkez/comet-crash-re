@@ -96,7 +96,9 @@ echo "[*] Configuring (Ninja, RelWithDebInfo)..."
 # Override with CC_HOST_AVX2=OFF ./setup.sh ... for a binary that runs anywhere.
 AVX2_DEFAULT=OFF
 grep -qw avx2 /proc/cpuinfo 2>/dev/null && AVX2_DEFAULT=ON
-cmake -S "$SCRIPT_DIR" -B "$SCRIPT_DIR/build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+VULKAN_DEFAULT=OFF
+if [ "$(uname -s)" = Linux ]; then VULKAN_DEFAULT=ON; fi
+cmake -S "$SCRIPT_DIR" -DPS3RECOMP_RSX_VULKAN="${PS3RECOMP_RSX_VULKAN:-$VULKAN_DEFAULT}" -B "$SCRIPT_DIR/build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DPS3RECOMP_DIR="$REPO_ROOT/third_party/ps3recomp" -DCC_HOST_AVX2="${CC_HOST_AVX2:-$AVX2_DEFAULT}"
 
 echo "[*] Building CometCrashRecomp..."

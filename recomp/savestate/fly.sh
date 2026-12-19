@@ -4,7 +4,7 @@
 # Host-side: hold the LEFT stick deflected for N seconds by refreshing
 # PAD_STICK with a sliding [from,until] window (seconds since pad init,
 # estimated as now - launch_epoch - FUDGE). args: <tag> <lx> <ly> <secs> [fudge]
-W=$HOME/cc-savestate-work; TAG=$1; LX=$2; LY=$3; SECS=$4; FUDGE=${5:-6}
+W=$HOME/dev/cc-savestate-work; TAG=$1; LX=$2; LY=$3; SECS=$4; FUDGE=${5:-6}
 EPOCH=$(cat $W/$TAG.epoch)
 END=$(( $(date +%s) + SECS ))
 while [ $(date +%s) -lt $END ]; do

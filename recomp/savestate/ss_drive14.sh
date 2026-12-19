@@ -1,4 +1,7 @@
 #!/bin/bash
+HERE=$(dirname "$(realpath "$0")")
+export CC_SAVESTATE_DIR="$HOME/dev/cc-savestate-work/saves"
+mkdir -p "$CC_SAVESTATE_DIR"
 # ss_drive14.sh -- v2 battery, T1 (leg-4 in-glue) + T4 (refusals):
 # A: match, fly, pause, SAVE (v2 build). Kill.
 # B: fresh boot, own-flow match (no flight), pause.
@@ -7,10 +10,10 @@
 #    T1: load A's save -> fidelity vs S, START admission advances,
 #        state 13, ~55 s census/byte-sum evolution, presents grow.
 PAD=/tmp/pad_ss.txt
-SAVES=$HOME/tools/cc-recomp/saves
+SAVES=$CC_SAVESTATE_DIR
 RES=/tmp/ss_t14_result.txt
 press() { printf "%s 8" "$1" > $PAD; sleep 2; printf "" > $PAD; sleep 1; }
-state_of() { python3 /tmp/obs.py $PID 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)['state'])" 2>/dev/null || echo -1; }
+state_of() { python3 "$HERE/obs.py" $PID 2>/dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)['state'])" 2>/dev/null || echo -1; }
 acount() { grep -ac "\[cellPad\] PAD_FILE press" $1; }
 find_pid() {
   PID=""
@@ -39,7 +42,7 @@ to_match() {
 export PAD_STICK="96,0,128,128,100,3000"
 export CC_CHEAT_HEALTH=1
 export CC_CHEAT_SHIP=1
-bash /tmp/cc_launch_ss.sh 99 /tmp/ss_t14a.log
+PAD_FILE="$PAD" SS_LOG="/tmp/ss_t14a.log" bash "$HERE/launch.sh" 99 "$(basename "/tmp/ss_t14a.log" .log)"
 sleep 6; find_pid
 echo "A PID=$PID" >> $RES
 [ -z "$PID" ] && { echo "A NO PID" >> $RES; touch /tmp/ss_t14_done.txt; exit 1; }
@@ -49,7 +52,7 @@ sleep 20
 press 0x0008
 sleep 2
 echo "A paused state=$(state_of)" >> $RES
-python3 /tmp/obs.py $PID > /tmp/ss14_obs_S.json 2>/dev/null
+python3 "$HERE/obs.py" $PID > /tmp/ss14_obs_S.json 2>/dev/null
 echo save > $SAVES/trigger
 sleep 4
 grep "\[SAVE\]" /tmp/ss_t14a.log | tail -1 >> $RES
@@ -61,7 +64,7 @@ export PAD_STICK="96,0,128,128,400,3000"
 export AUDIO_WAV=/tmp/ss_t14.wav
 export PS3_CODEC_LOG=1
 rm -f /tmp/ss_t14.wav
-bash /tmp/cc_launch_ss.sh 99 /tmp/ss_t14b.log
+PAD_FILE="$PAD" SS_LOG="/tmp/ss_t14b.log" bash "$HERE/launch.sh" 99 "$(basename "/tmp/ss_t14b.log" .log)"
 sleep 6; find_pid
 echo "B PID=$PID" >> $RES
 [ -z "$PID" ] && { echo "B NO PID" >> $RES; touch /tmp/ss_t14_done.txt; exit 1; }
@@ -70,7 +73,7 @@ echo "B match state=$S" >> $RES
 press 0x0008
 sleep 2
 echo "B paused state=$(state_of)" >> $RES
-python3 /tmp/obs.py $PID > /tmp/ss14_obs_B0.json 2>/dev/null
+python3 "$HERE/obs.py" $PID > /tmp/ss14_obs_B0.json 2>/dev/null
 # ---- T4a: no save file ----
 mv $SAVES/slot1.ccsave $SAVES/slot1.hidden
 echo load > $SAVES/trigger
@@ -94,7 +97,7 @@ mv $SAVES/slot1.hidden $SAVES/slot1.ccsave
 echo load > $SAVES/trigger
 sleep 5
 grep "\[LOAD\]\|savestate resync\|stream table reset" /tmp/ss_t14b.log | tail -4 >> $RES
-python3 /tmp/obs.py $PID > /tmp/ss14_obs_L1.json 2>/dev/null
+python3 "$HERE/obs.py" $PID > /tmp/ss14_obs_L1.json 2>/dev/null
 echo "T1 post-load state=$(state_of)" >> $RES
 N1=$(acount /tmp/ss_t14b.log)
 press 0x0008
@@ -104,7 +107,7 @@ echo "T1 admissions before/after START: $N1 -> $N2" >> $RES
 echo "T1 state after START=$(state_of) (13 = resumed)" >> $RES
 P1=$(grep -ac RSX_PRESENT /tmp/ss_t14b.log)
 sleep 55
-python3 /tmp/obs.py $PID > /tmp/ss14_obs_L2.json 2>/dev/null
+python3 "$HERE/obs.py" $PID > /tmp/ss14_obs_L2.json 2>/dev/null
 P2=$(grep -ac RSX_PRESENT /tmp/ss_t14b.log)
 echo "T1 final state=$(state_of), presents $P1 -> $P2" >> $RES
 echo "T1 wav bytes final: $(stat -c %s /tmp/ss_t14.wav 2>/dev/null || echo 0)" >> $RES
