@@ -735,7 +735,7 @@ since those lines merged into main (2026-11-10).
 - In state 14, a held directional input produces an immediate pulse, a 330 ms delay, then repeats at 150 ms intervals. The guest reuses the last report on empty reads, so the runtime sends neutral direction reports between pulses. State 13 keeps ordinary controller timing.
 - On Linux, SDL starts with a small queue reserve. The mixer adjusts the next deadline to track device consumption and keeps queued samples through ordinary late wakes. The launcher enables AUDIO_CONCEAL and AUDIO_MIX_NORM. Either accepts 0 to disable. AUDIO_RATE=1 logs queue samples and recovery counts every five seconds.
 
-The input, audio and flip flag changes live in the ps3recomp submodule. Keep its local edits with this checkout.
+The input, audio and flip flag changes live in the ps3recomp submodule. Use the submodule revision recorded by the parent commit.
 
 ### Ship audio
 
@@ -745,9 +745,16 @@ at 0x34980. The codec now keys decoder state by both values, limits each
 decode to the staged frame length when known, and clears decoder history
 when site A primes a sound or restarts its loop.
 
-For a regression check, compare decoded PCM before mixing with a sequential
+For a regression check, compare decoded PCM immediately after minimp3, before engine_loop_seam and channel separation with a sequential
 minimp3 decode of the same local files. Identify frames by compressed bytes
 and voice, since unrelated effects can share padding. With concurrent music
 and effects, 752 engine frames, 90 mothership rebuild frames and 752 shield
 frames matched exactly, including loop restarts. No game data or test
 captures are included.
+
+Runtime `a6c2f831` also separates stereo output into big-endian channel
+planes spaced 4096 bytes apart. The length at `param + 0x10` is bytes
+**per channel**. At a verified engine wrap, `engine_loop_seam` substitutes
+a tapered frame from the same voice for encoder padding. Expect this
+frame to differ from the raw decode. See [note 058](../notes/058-ship-audio.md)
+for the failure mechanism and verification procedure.

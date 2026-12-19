@@ -183,6 +183,8 @@ The recompilation supports both gamepads and keyboard fallback controls out of t
 | `PAD_STICK_BOOST` | `1.25` | Right stick range boost for unit-send rim saturation. Set `1.5` for worn sticks; `1.0` disables. |
 | `MSGDIALOG_ANSWER` | `no` | Auto-answers dialogs (prevents PSN connection retry loop). |
 | `PAD_NO_KEYBOARD` | `0` | `1` disables keyboard fallback. |
+| `AUDIO_RATE` | unset | Set to 1 to log SDL queue depth, empty submissions and resets. |
+| `PS3_CODEC_LOG` | unset | Set to 1 to trace codec startup and engine loop joins. Unset after testing. |
 | `AUDIO_HEADROOM` | `0.5` | Master headroom (-6 dB) to prevent clipping when numerous sounds stack. |
 
 ---
@@ -190,16 +192,16 @@ The recompilation supports both gamepads and keyboard fallback controls out of t
 ## Developing & Verifying on a New Machine
 
 ### 1. Build Verification
-To build the recompilation manually:
+After setup has generated the sources, build manually from `recomp/`.
 ```bash
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPS3RECOMP_DIR=../third_party/ps3recomp -DCC_HOST_AVX2=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DPS3RECOMP_RSX_VULKAN=ON -DPS3RECOMP_DIR="$PWD/../third_party/ps3recomp" -DCC_HOST_AVX2=ON
 cmake --build build -j$(nproc)
 ```
 
 ### 2. Running Unit & Equivalence Tests
 The runtime fork includes standalone test suites for the SPU helpers and GPU offload pipelines:
 ```bash
-# In third_party/ps3recomp build directory:
+# From the repository root:
 cmake -S third_party/ps3recomp -B third_party/ps3recomp/build -G Ninja -DPS3RECOMP_BUILD_TESTS=ON
 cmake --build third_party/ps3recomp/build --target test_spu_helpers test_vulkan_gpu_offload
 ./third_party/ps3recomp/build/tests/test_spu_helpers
@@ -215,6 +217,40 @@ CC_JOB188300_VERIFY=1 CC_JOB187F00_VERIFY=1 J187280_VERIFY=1 ./run.sh /path/to/E
 Every dispatch will run both the native implementation and the lifted reference code in parallel and report any mismatch.
 
 ---
+
+## Ship audio regression test
+
+For a fresh checkout, follow [Quick Start](#quick-start) through setup.
+On Linux, setup enables Vulkan by default. For an existing configured
+checkout, start at the repository root after pulling the desired revision.
+Keep local submodule edits safe before switching revisions.
+
+```bash
+git submodule update --init --recursive
+git submodule status third_party/ps3recomp
+cd recomp
+cmake -S . -B build -DPS3RECOMP_RSX_VULKAN=ON -DPS3RECOMP_DIR="$PWD/../third_party/ps3recomp"
+cmake --build build --clean-first --parallel
+test -x build/CometCrashRecomp && CC_BUILD=build PS3_CODEC_LOG=1 AUDIO_RATE=1 \
+  ./run.sh /path/to/EBOOT.ELF >build/ship-audio.log 2>&1
+```
+
+Use the v1.10 ELF from setup. Leave music and effects enabled. Enter a
+playable level, listen during ship creation, then fly continuously for
+at least 20 seconds. Listen for a steady engine without rapid bursts of
+static or a dropout every five seconds. Stop and resume movement to check
+the initial attack. Quit normally, then inspect the log from `recomp/`.
+
+```bash
+grep -E 'Vulkan backend init|engine loop joined|audio-queue' build/ship-audio.log
+```
+
+Expect Vulkan initialization and repeated `engine loop joined` messages
+during sustained playback. Check for rising `empty-before-submit` or
+`resets` counts if sound cuts out. Healthy queue counters alone cannot
+detect corrupted samples. The fix runs automatically without logging.
+See [the regression history](../notes/058-ship-audio.md) for an A/B test
+and how to check a separate desktop installation.
 
 ## Cheats
 
