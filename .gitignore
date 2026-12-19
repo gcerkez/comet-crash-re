@@ -42,3 +42,6 @@ recomp/savedata/
 /analysis/
 assets/icon0.png
 native/src/language1.inc
+
+# Python helpers imported by the lift patchers
+__pycache__/

@@ -120,6 +120,8 @@ export PS3RECOMP_VK_DYN_DESC="${PS3RECOMP_VK_DYN_DESC:-1}"
 export CC_JOB188300_SCAN="${CC_JOB188300_SCAN:-1}"
 
 # Diagnostic & debug pass-throughs
+# Desktop launchers redirect stderr, which otherwise enables per-job logging.
+export PS3_VERBOSE="${PS3_VERBOSE:-0}"
 export PAD_DEBUG_LOG="${PAD_DEBUG_LOG:-0}"
 export CC_CAM_DIAG="${CC_CAM_DIAG:-0}"
 export CC_LOCK_ZOOM="${CC_LOCK_ZOOM:-0}"

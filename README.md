@@ -100,7 +100,8 @@ ctest --test-dir build
     texture decode, and depth/color framebuffer resolves are offloaded to Vulkan
     compute shaders.
   - **SPU Acceleration**: Verified native overrides for the geometry job
-    (187280), sprite depth sort (187F00), and combat target scan (188300),
+    (187280), sprite depth sort (187F00), combat target scan (188300),
+    and [sprite transforms](notes/056-sprite-pipeline-profile.md#job-1c9680-transform-loop) (1C9680),
     along with lane-exact AVX2 float flush helpers eliminating software fallbacks.
   - PlayStation Network features are intentionally stubbed (the original's "Not connected" path).
 - **Native port: partial.** Menus, input (keyboard/mouse +

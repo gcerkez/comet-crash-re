@@ -21,7 +21,8 @@ To build and run this static recompilation, you **must provide your own legally 
   - Multi-threaded parallel SPU worker pool (`spu_dispatch_mt`) with zero-allocation thread-local job staging.
   - **Hardware SIMD & AVX2 Acceleration**: Single-precision SPU float helpers vectorized with lane-exact AVX2 flush logic (`spu__x8_flush` / `spu__x4_flush`), eliminating software fallback stalls on unused/denormal register lanes.
   - **Instanced Mesh 3D Transform & Culling (Job 187280)**: Native vectorized 3D vertex transform (`j_xform_elem_fast`), hoisted group scale factors, hoisted 2 KB triangle culling state copies, and thread-local scratch buffers (verified byte-identical across a 3,033-case test harness and 80,000+ live game calls).
-  - **Sprite Depth Sorting (Job 187F00)**: AVX2 hardware FMA vectorization in Phase 1 and single-cycle integer sort keys (`j_depth_key`) in Phase 2 capped gnome sort (verified bit-exact over 120,000+ calls).
+  - **Sprite transforms (Job 1C9680)** use a generated loop with shared matrix loads. See [verification and profiling](../notes/056-sprite-pipeline-profile.md#job-1c9680-transform-loop).
+  - **Sprite Depth Sorting (Job 187F00)**: Vectorized depth keys and stable binary insertion preserve the original 10,240-comparison limit, including a partially sorted last record.
   - **Combat Target Scan (Job 188300)**: Native scan loop with candidate filter rejection and lazy invariant hoisting, reducing scan time by over 80% (verified over 1.6M calls).
 - **RSX Graphics & Vulkan Acceleration**:
   - Full Vulkan backend with native RSX NV3089 GPU blits and Wayland/X11 swapchain support.
@@ -93,7 +94,7 @@ The VFS used by the launcher is an overlay, applied in this sequence:
 3. (Optional) Bionic Swarm DLC `USRDIR/data` (`data3.pak`-`data5.pak`, `dlc1.edat`, expansion levels).
 
 ### 3. Run the Automated Setup + Build
-`setup.sh` handles prerequisites, submodule verification, lifting the PPU/SPU code, applying project patches, generating the SPU target scan loop, and building the binary:
+`setup.sh` handles prerequisites, submodule verification, lifting the PPU/SPU code, applying project patches, generating the SPU target scan and transform loops, and building the binary:
 ```bash
 cd recomp
 ./setup.sh --eboot /path/to/extracted/EBOOT.ELF \
@@ -166,6 +167,8 @@ The recompilation supports both gamepads and keyboard fallback controls out of t
 | `PS3RECOMP_VK_DYN_DESC` | `1` | Uses dynamic descriptor indexing for texture and uniform updates. |
 | `PS3RECOMP_VK_ASYNC_SUBMIT` | `0` | Asynchronous queue submission for transfer/compute workloads. |
 | **SPU Optimizations** | | |
+| `CC_JOB1C9680_TRANSFORM` | `1` | Set to 0 to run the original lifted transform blocks. |
+| `CC_JOB1C9680_VERIFY` | `0` | Compare the fused loop against the lift. The game uses the original result while checking. |
 | `CC_JOB188300_SCAN` | `1` | Native scan loop for Job 188300 with candidate filter rejection and lazy hoisting. `0` runs translated lift. |
 | `J187280_TWOPHASE` | `1` | Exact two-phase group parallel path for Job 187280 geometry job. `0` runs serial loop. |
 | `J187280_WORKERS` | `4` | Worker thread count for Job 187280 pool. |
@@ -175,9 +178,10 @@ The recompilation supports both gamepads and keyboard fallback controls out of t
 | **Verification & Diagnostics** | | |
 | `CC_JOB188300_VERIFY` | `0` | `1` runs native Job 188300 on register copies and compares all 128 registers against the lift at loop exit. |
 | `CC_JOB187F00_VERIFY` | `0` | `1` runs native Job 187F00 on private copies and verifies all 256 KB of local store against the lift. |
-| `J187280_VERIFY` | `0` | `1` verifies all 256 KB of local store for Job 187280 against the lifted job. |
+| `J187280_VERIFY` | `0` | `1` verifies all 256 KB of local store for Job 187280 against the serial group implementation. |
 | `RSX_PRIM_STATS` | `0` | `1` logs FPS and draw counts per primitive type once every second. |
 | `VK_BATCH_STATS` | `0` | `1` logs Vulkan draw batch hits, flushes, and pipeline stats. |
+| `PS3_VERBOSE` | `0` | Set to 1 to trace individual jobs and waits. Leave off when profiling, including when redirecting output. |
 | `J187280_STATS` | `0` | `1` logs Job 187280 call frequency, group sizes, and timing. |
 | **Input & Audio** | | |
 | `PAD_STICK_BOOST` | `1.25` | Right stick range boost for unit-send rim saturation. Set `1.5` for worn sticks; `1.0` disables. |

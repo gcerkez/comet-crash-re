@@ -434,6 +434,9 @@ def apply_lift_patches(recomp_dir: Path):
     override3 = Path(__file__).resolve().parent / "patch_job188300_scan.py"
     run_cmd([sys.executable, str(override3), str(recomp_dir)],
             "generate SPU job 188300 scan loop")
+    transform = Path(__file__).resolve().parent / "patch_job1c9680.py"
+    run_cmd([sys.executable, str(transform), str(recomp_dir)],
+            "generate SPU job 1C9680 transform loop")
 
 
 def main():
